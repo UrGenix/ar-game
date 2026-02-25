@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>WebAR Tap Game</title>
+
+  <!-- MindAR (image tracking) + A-Frame -->
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
+  <style>
+    html,body{margin:0;height:100%;background:#000;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial}
+    #hud{
+      position:fixed;left:12px;top:12px;z-index:9999;color:#fff;
+      background:rgba(0,0,0,.45);backdrop-filter: blur(6px);
+      padding:10px 12px;border-radius:14px;min-width:160px
+    }
+    #hud b{display:inline-block;min-width:60px}
+    #hint{
+      position:fixed;left:50%;bottom:18px;transform:translateX(-50%);
+      z-index:9999;color:#fff;background:rgba(0,0,0,.45);
+      padding:10px 14px;border-radius:999px
+    }
+    #startBtn{
+      position:fixed;right:12px;top:12px;z-index:9999;
+      border:0;border-radius:14px;padding:10px 12px;
+      background:#ffffff;color:#000;font-weight:700
+    }
+  </style>
+</head>
+<body>
+
+  <div id="hud">
+    <div><b>Score:</b> <span id="score">0</span></div>
+    <div><b>Time:</b> <span id="time">30</span>s</div>
+    <div><b>Status:</b> <span id="status">Ready</span></div>
+  </div>
+  <button id="startBtn">Start</button>
+  <div id="hint">Point camera at the marker. Tap the orb to score.</div>
+
+  <a-scene
+    mindar-image="imageTargetSrc: ./targets.mind; autoStart: true; uiScanning: yes; uiLoading: yes;"
+    color-space="sRGB"
+    renderer="colorManagement: true, physicallyCorrectLights: true"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false">
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <!-- AR content anchored to target index 0 -->
+    <a-entity id="anchor" mindar-image-target="targetIndex: 0">
+
+      <a-plane rotation="-90 0 0" width="0.9" height="0.9" color="#111"></a-plane>
+
+      <a-sphere
+        id="orb"
+        position="0 0.18 0"
+        radius="0.08"
+        color="#4ade80"
+        class="clickable"
+        animation="property: rotation; to: 0 360 0; loop: true; dur: 1400; easing: linear">
+      </a-sphere>
+
+      <a-text value="TAP ME" position="0 0.33 0" align="center" width="1.6" color="#fff"></a-text>
+
+      <a-light type="ambient" intensity="0.9"></a-light>
+      <a-light type="directional" intensity="0.7" position="0 1 0.5"></a-light>
+
+    </a-entity>
+  </a-scene>
+
+  <script>
+    const scoreEl = document.getElementById("score");
+    const timeEl = document.getElementById("time");
+    const statusEl = document.getElementById("status");
+    const startBtn = document.getElementById("startBtn");
+    const orb = document.getElementById("orb");
+    const anchor = document.getElementById("anchor");
+
+    let score = 0;
+    let timeLeft = 30;
+    let timer = null;
+    let playing = false;
+
+    function setStatus(t){ statusEl.textContent = t; }
+    function updateHud(){ scoreEl.textContent = score; timeEl.textContent = timeLeft; }
+
+    function randomOrbPosition(){
+      const x = (Math.random() - 0.5) * 0.45;
+      const y = 0.14 + Math.random() * 0.22;
+      const z = (Math.random() - 0.5) * 0.45;
+      orb.setAttribute("position", `${x} ${y} ${z}`);
+    }
+
+    function startGame(){
+      score = 0;
+      timeLeft = 30;
+      playing = true;
+      updateHud();
+      setStatus("Playing");
+      startBtn.textContent = "Restart";
+      randomOrbPosition();
+
+      if (timer) clearInterval(timer);
+      timer = setInterval(() => {
+        timeLeft -= 1;
+        updateHud();
+        if (timeLeft <= 0) endGame();
+      }, 1000);
+    }
+
+    function endGame(){
+      playing = false;
+      setStatus("Finished");
+      if (timer) clearInterval(timer);
+      timer = null;
+    }
+
+    const scene = document.querySelector("a-scene");
+    scene.addEventListener("loaded", () => {
+      const cam = document.querySelector("a-camera");
+      cam.setAttribute("raycaster", "objects: .clickable");
+      cam.setAttribute("cursor", "fuse: false; rayOrigin: mouse");
+      setStatus("Ready (scan marker)");
+    });
+
+    orb.addEventListener("click", () => {
+      if (!playing) return;
+      score += 1;
+      updateHud();
+      randomOrbPosition();
+    });
+
+    startBtn.addEventListener("click", startGame);
+
+    anchor.addEventListener("targetFound", () => {
+      if (!playing) setStatus("Marker found (press Start)");
+    });
+    anchor.addEventListener("targetLost", () => {
+      if (!playing) setStatus("Scan marker");
+    });
+  </script>
+</body>
+</html>
